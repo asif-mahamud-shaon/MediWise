@@ -9,7 +9,27 @@ import Loading from '@/components/Loading';
 import PatientSidebar from '@/components/PatientSidebar';
 import api from '@/lib/api';
 import { format, formatDistanceToNow } from 'date-fns';
-import { FiSend, FiPaperclip, FiMessageCircle, FiSearch, FiBell } from 'react-icons/fi';
+import { FiSend, FiPaperclip, FiMessageCircle, FiSearch, FiBell, FiVideo, FiPhone, FiPhoneOff } from 'react-icons/fi';
+import VideoCall from '@/components/VideoCall';
+
+const generateChannelName = (id1: string, id2: string) => {
+  if (!id1 || !id2) return 'default-channel';
+  const short1 = id1.replace(/-/g, '').substring(0, 15);
+  const short2 = id2.replace(/-/g, '').substring(0, 15);
+  return short1 > short2 ? `${short1}-${short2}` : `${short2}-${short1}`;
+};
+
+const formatDuration = (secondsStr: string) => {
+  if (!secondsStr) return '';
+  const s = parseInt(secondsStr, 10);
+  if (isNaN(s)) return '';
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = s % 60;
+  if (h > 0) return `${h} hr ${m} mins`;
+  if (m > 0) return `${m} mins ${sec} secs`;
+  return `${sec} secs`;
+};
 
 export default function PatientChatPage() {
   const { user, loading: authLoading, logout } = useAuth();
@@ -24,6 +44,10 @@ export default function PatientChatPage() {
   const [unreadCount, setUnreadCount] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
   const [showSuggestions, setShowSuggestions] = useState(false);
+  const [attachment, setAttachment] = useState<File | null>(null);
+  const [isVideoCallActive, setIsVideoCallActive] = useState(false);
+  const [callType, setCallType] = useState<'video' | 'audio'>('video');
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const pollingIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -302,7 +326,7 @@ export default function PatientChatPage() {
 
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newMessage.trim() || !selectedConversation) return;
+    if ((!newMessage.trim() && !attachment) || !selectedConversation) return;
 
     const messageContent = newMessage.trim();
     const tempId = `temp-${Date.now()}`;
@@ -310,11 +334,13 @@ export default function PatientChatPage() {
     // Optimistically add message to UI immediately
     const optimisticMessage = {
       id: tempId,
-      content: messageContent,
+      content: messageContent || (attachment ? '[File attached]' : ''),
       senderId: user.id,
       receiverId: selectedConversation.id,
       createdAt: new Date().toISOString(),
       isRead: false,
+      attachmentUrl: attachment ? URL.createObjectURL(attachment) : null,
+      attachmentType: attachment ? attachment.type : null,
       sender: {
         id: user.id,
         name: user.name,
@@ -324,14 +350,21 @@ export default function PatientChatPage() {
     
     setMessages((prev) => [...prev, optimisticMessage]);
     setNewMessage('');
+    const tempAttachment = attachment;
+    setAttachment(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
     
     // Scroll to bottom immediately
     setTimeout(() => scrollToBottom(), 50);
 
     try {
-      const response = await api.post('/chat/send', {
-        receiverId: selectedConversation.id,
-        content: messageContent,
+      const formData = new FormData();
+      formData.append('receiverId', selectedConversation.id);
+      if (messageContent) formData.append('content', messageContent);
+      if (tempAttachment) formData.append('file', tempAttachment);
+
+      const response = await api.post('/chat/send', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' }
       });
       
       console.log('Message sent successfully:', response.data);
@@ -341,7 +374,7 @@ export default function PatientChatPage() {
       setConversations((prev) => {
         const updated = prev.map((conv: any) => 
           conv.id === selectedConversation.id
-            ? { ...conv, lastMessage: messageContent, lastMessageTime: now }
+            ? { ...conv, lastMessage: messageContent || '[File attached]', lastMessageTime: now }
             : conv
         );
         // Re-sort by lastMessageTime (newest first)
@@ -354,7 +387,7 @@ export default function PatientChatPage() {
       
       // Also update selected conversation
       setSelectedConversation((prev: any) => 
-        prev ? { ...prev, lastMessage: messageContent, lastMessageTime: now } : prev
+        prev ? { ...prev, lastMessage: messageContent || '[File attached]', lastMessageTime: now } : prev
       );
       
       // Fetch real messages immediately (preserve temp messages in case backend is slow)
@@ -377,6 +410,62 @@ export default function PatientChatPage() {
     }
   };
 
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    // Check size (5MB)
+    if (file.size > 5 * 1024 * 1024) {
+      showNotification('File size must be less than 5MB', 'error');
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
+
+    setAttachment(file);
+  };
+
+  const handleStartCall = async (type: 'video' | 'audio') => {
+    if (!selectedConversation || !user) return;
+    
+    const channelName = generateChannelName(user.id, selectedConversation.id);
+    
+    // Send an automated message to the user with the join link
+    try {
+      const formData = new FormData();
+      formData.append('receiverId', selectedConversation.id);
+      formData.append('content', `[CALL_INVITE]${channelName}|${type}`);
+      
+      await api.post('/chat/send', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      });
+      fetchMessages(selectedConversation.id);
+    } catch (error) {
+      console.error('Error sending call invite:', error);
+    }
+    
+    setCallType(type);
+    setIsVideoCallActive(true);
+  };
+
+  useEffect(() => {
+    if (isVideoCallActive && selectedConversation) {
+      const latestMsg = messages[messages.length - 1];
+      if (latestMsg && latestMsg.senderId === selectedConversation.id && latestMsg.content.startsWith('[CALL_MISSED]')) {
+        setIsVideoCallActive(false);
+        showNotification("Call was missed or declined.", 'info');
+      }
+    }
+  }, [messages, isVideoCallActive, selectedConversation]);
+
+  const getInitialsForUser = (name: string) => {
+    return name
+      ?.split(' ')
+      ?.map((n: string) => n[0])
+      ?.join('')
+      ?.toUpperCase()
+      ?.slice(0, 2) || 'U';
+  };
+
   const getInitials = (name: string) => {
     return name
       ?.split(' ')
@@ -394,8 +483,14 @@ export default function PatientChatPage() {
     return null;
   }
 
+  const incomingCall = conversations.find(c => 
+    c.unreadCount > 0 && 
+    c.lastMessage && 
+    c.lastMessage.startsWith('[CALL_INVITE]')
+  );
+
   return (
-    <div className="flex min-h-screen bg-gray-50">
+    <div className="flex h-screen bg-gray-50/50">
       <PatientSidebar user={user} logout={logout} />
       <main className="w-full lg:ml-64 flex-1 transition-all duration-300 flex flex-col h-screen">
         {/* Modern Header with Simple Color */}
@@ -514,45 +609,22 @@ export default function PatientChatPage() {
                   }
                 });
                 
-                // Final sort: conversations by lastMessageTime (newest first), then users by name
+                // Universal sort: order strictly by lastMessageTime (newest first)
                 allItems.sort((a, b) => {
-                  if (a.isConversation && b.isConversation) {
-                    // Get timestamps, handling null/undefined properly
-                    const timeA = a.lastMessageTime 
-                      ? (new Date(a.lastMessageTime).getTime() || 0)
-                      : 0;
-                    const timeB = b.lastMessageTime 
-                      ? (new Date(b.lastMessageTime).getTime() || 0)
-                      : 0;
-                    
-                    // Newest first (larger timestamp = more recent)
-                    if (timeB !== timeA) {
-                      return timeB - timeA;
-                    }
-                    // If same time, sort by name
-                    return (a.name || '').localeCompare(b.name || '');
+                  const timeA = a.lastMessageTime ? new Date(a.lastMessageTime).getTime() : 0;
+                  const timeB = b.lastMessageTime ? new Date(b.lastMessageTime).getTime() : 0;
+                  
+                  if (timeB !== timeA) {
+                    return timeB - timeA;
                   }
+                  
+                  // If times are equal (e.g., both 0 for no messages), sort by isConversation then name
                   if (a.isConversation && !b.isConversation) return -1;
                   if (!a.isConversation && b.isConversation) return 1;
                   return (a.name || '').localeCompare(b.name || '');
                 });
                 
-                // Final verification sort - ensure conversations are definitely sorted by newest first
-                const finalSortedItems = [...allItems].sort((a, b) => {
-                  if (a.isConversation && b.isConversation) {
-                    const timeA = a.lastMessageTime 
-                      ? (new Date(a.lastMessageTime).getTime() || 0)
-                      : 0;
-                    const timeB = b.lastMessageTime 
-                      ? (new Date(b.lastMessageTime).getTime() || 0)
-                      : 0;
-                    // Newest first
-                    return timeB - timeA;
-                  }
-                  if (a.isConversation && !b.isConversation) return -1;
-                  if (!a.isConversation && b.isConversation) return 1;
-                  return (a.name || '').localeCompare(b.name || '');
-                });
+                const finalSortedItems = allItems;
                 
                 // Debug: Log the final sorted list
                 console.log('📋 Final sorted conversation list:', finalSortedItems.filter((item: any) => item.isConversation).map((item: any) => ({
@@ -600,7 +672,9 @@ export default function PatientChatPage() {
                               </span>
                             )}
                           </div>
-                          <p className="text-sm text-gray-600 truncate mt-1">{item.lastMessage || 'No messages yet'}</p>
+                          <p className="text-sm text-gray-600 truncate mt-1">
+                            {item.lastMessage?.startsWith('[CALL_INVITE]') ? 'Call Invite' : (item.lastMessage || 'No messages yet')}
+                          </p>
                           <div className="flex items-center gap-2 mt-1">
                             <p className="text-xs text-gray-500">ID: {item.id.slice(0, 8)}...</p>
                             <span className="text-xs text-gray-400">•</span>
@@ -635,6 +709,22 @@ export default function PatientChatPage() {
                     <p className="text-xs text-gray-500 capitalize">{selectedConversation.role}</p>
                   </div>
                 </div>
+                <div className="flex items-center gap-2">
+                  <button 
+                    onClick={() => handleStartCall('audio')}
+                    className="p-2 bg-gray-100 hover:bg-teal-50 text-gray-600 hover:text-teal-600 rounded-full transition-colors"
+                    title="Start Audio Call"
+                  >
+                    <FiPhone className="text-lg" />
+                  </button>
+                  <button 
+                    onClick={() => handleStartCall('video')}
+                    className="p-2 bg-gray-100 hover:bg-teal-50 text-gray-600 hover:text-teal-600 rounded-full transition-colors"
+                    title="Start Video Call"
+                  >
+                    <FiVideo className="text-lg" />
+                  </button>
+                </div>
               </div>
 
               {/* Messages */}
@@ -654,6 +744,7 @@ export default function PatientChatPage() {
                   </div>
                 )}
                 {messages.map((message, index) => {
+                  if (message.content?.startsWith('[CALL_INVITE]')) return null;
                   const isOwn = message.senderId === user.id;
                   if (!message.id) {
                     console.warn('⚠️ Message without ID:', message, 'at index:', index);
@@ -675,7 +766,76 @@ export default function PatientChatPage() {
                             {message.sender.name || 'Unknown'}
                           </p>
                         )}
-                        <p className="text-sm whitespace-pre-wrap">{message.content || '(empty message)'}</p>
+                        {message.attachmentUrl && (
+                          <div className="mt-1 mb-2">
+                            {message.attachmentType?.startsWith('image/') ? (
+                              <a href={message.attachmentUrl.startsWith('blob:') ? message.attachmentUrl : api.defaults.baseURL?.replace('/api', '') + message.attachmentUrl} target="_blank" rel="noopener noreferrer">
+                                <img src={message.attachmentUrl.startsWith('blob:') ? message.attachmentUrl : api.defaults.baseURL?.replace('/api', '') + message.attachmentUrl} alt="attachment" className="max-w-full h-auto rounded-lg max-h-48 object-cover cursor-pointer hover:opacity-90 transition-opacity border border-black/10" />
+                              </a>
+                            ) : (
+                              <a href={message.attachmentUrl.startsWith('blob:') ? message.attachmentUrl : api.defaults.baseURL?.replace('/api', '') + message.attachmentUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 p-2 bg-black/10 rounded-lg hover:bg-black/20 transition-colors">
+                                <FiPaperclip className="text-lg shrink-0" />
+                                <span className="text-sm truncate max-w-[150px]" title={message.attachmentName || message.attachmentUrl.split('/').pop()}>
+                                  {message.attachmentName || message.attachmentUrl.split('/').pop() || 'Attachment'}
+                                </span>
+                              </a>
+                            )}
+                          </div>
+                        )}
+                        {/* Hide CALL_INVITE from chat view */}
+                        {message.content && message.content !== '[File attached]' && !message.content.startsWith('[CALL_INVITE]') && (
+                          message.content.startsWith('[CALL_MISSED]') ? (
+                            <div className="bg-[#2b2b2b] p-3 rounded-xl min-w-[220px] flex flex-col gap-3 shadow-md border border-gray-800/50">
+                              <div className="flex items-center gap-3">
+                                <div className="w-10 h-10 rounded-full bg-[#3f3f3f] flex items-center justify-center text-gray-300">
+                                  <FiPhoneOff className="text-lg" />
+                                </div>
+                                <div>
+                                  <p className="font-bold text-gray-100 text-[15px]">Missed {message.content.split('|')[1]} call</p>
+                                  <p className="text-xs text-gray-400">{format(new Date(message.createdAt), 'h:mm a')}</p>
+                                </div>
+                              </div>
+                              <button 
+                                onClick={() => handleStartCall(message.content.split('|')[1] as 'audio' | 'video')}
+                                className="w-full py-2 bg-[#3f3f3f] text-gray-200 font-semibold rounded-lg text-sm hover:bg-[#4f4f4f] transition-colors"
+                              >
+                                Call again
+                              </button>
+                            </div>
+                          ) : message.content.startsWith('[CALL_ENDED]') ? (
+                            <div className="bg-[#2b2b2b] p-3 rounded-xl min-w-[220px] flex flex-col gap-3 shadow-md border border-gray-800/50">
+                              <div className="flex items-center gap-3">
+                                <div className="w-10 h-10 rounded-full bg-[#3f3f3f] flex items-center justify-center text-gray-300">
+                                  <FiPhone className="text-lg" />
+                                </div>
+                                <div>
+                                  <p className="font-bold text-gray-100 text-[15px] capitalize">{message.content.split('|')[1]} call</p>
+                                  <p className="text-xs text-gray-400">
+                                    {message.content.split('|')[2] ? formatDuration(message.content.split('|')[2]) : format(new Date(message.createdAt), 'h:mm a')}
+                                  </p>
+                                </div>
+                              </div>
+                              <button 
+                                onClick={() => handleStartCall(message.content.split('|')[1] as 'audio' | 'video')}
+                                className="w-full py-2 bg-[#3f3f3f] text-gray-200 font-semibold rounded-lg text-sm hover:bg-[#4f4f4f] transition-colors"
+                              >
+                                Call back
+                              </button>
+                            </div>
+                          ) : (
+                            <p className="text-sm whitespace-pre-wrap text-gray-800">
+                              {message.content.match(/(https?:\/\/[^\s]+)/g) ? 
+                                message.content.split(/(https?:\/\/[^\s]+)/g).map((part: string, i: number) => 
+                                  /(https?:\/\/[^\s]+)/g.test(part) ? (
+                                    <a key={i} href={part} target="_blank" rel="noopener noreferrer" className="underline font-semibold hover:opacity-80 text-blue-500">
+                                      {part.includes('/consultation/') ? 'Click here to join the call' : part}
+                                    </a>
+                                  ) : part
+                                )
+                              : message.content}
+                            </p>
+                          )
+                        )}
                         <div className={`flex items-center gap-1 mt-1 ${isOwn ? 'justify-end' : 'justify-start'}`}>
                           <p className={`text-xs ${isOwn ? 'text-blue-100' : 'text-gray-500'}`}>
                             {format(new Date(message.createdAt), 'h:mm a')}
@@ -708,13 +868,40 @@ export default function PatientChatPage() {
               </div>
 
               {/* Message Input */}
+              {attachment && (
+                <div className="px-4 py-2 bg-blue-50 border-t border-gray-200 flex items-center justify-between">
+                  <div className="flex items-center gap-2 text-sm text-blue-700">
+                    <FiPaperclip />
+                    <span className="truncate max-w-[200px]">{attachment.name}</span>
+                    <span className="text-xs opacity-70">({(attachment.size / 1024 / 1024).toFixed(2)} MB)</span>
+                  </div>
+                  <button 
+                    onClick={() => {
+                      setAttachment(null);
+                      if (fileInputRef.current) fileInputRef.current.value = '';
+                    }}
+                    className="text-gray-500 hover:text-red-500 transition-colors text-sm font-semibold"
+                  >
+                    Remove
+                  </button>
+                </div>
+              )}
               <div className="bg-white border-t border-gray-200 p-4">
                 <form onSubmit={handleSendMessage} className="flex items-center gap-2">
+                  <input 
+                    type="file" 
+                    ref={fileInputRef} 
+                    onChange={handleFileChange} 
+                    className="hidden" 
+                    id="file-upload"
+                  />
                   <button
                     type="button"
-                    className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
+                    onClick={() => fileInputRef.current?.click()}
+                    className={`p-2 rounded-lg transition-colors ${attachment ? 'bg-blue-100 text-blue-700' : 'hover:bg-gray-100 text-gray-600'}`}
+                    title="Attach file (Max 5MB)"
                   >
-                    <FiPaperclip className="text-xl text-gray-600" />
+                    <FiPaperclip className="text-xl" />
                   </button>
                   <input
                     type="text"
@@ -725,7 +912,7 @@ export default function PatientChatPage() {
                   />
                   <button
                     type="submit"
-                    disabled={!newMessage.trim()}
+                    disabled={!newMessage.trim() && !attachment}
                     className="p-2 bg-teal-600 text-white rounded-full hover:bg-teal-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     <FiSend className="text-xl" />
@@ -744,6 +931,33 @@ export default function PatientChatPage() {
           </div>
         </div>
       </main>
+
+      {/* Video Call Overlay */}
+      {isVideoCallActive && selectedConversation && (
+        <VideoCall 
+          appId={process.env.NEXT_PUBLIC_AGORA_APP_ID || "8c929ac257c84df0a776e1d242de66aa"}
+          channelName={generateChannelName(user?.id || '', selectedConversation.id)}
+          localUserName={user?.name || 'Patient'}
+          remoteUserName={selectedConversation.name || 'User'}
+          callType={callType}
+          onEndCall={async (status, durationSeconds, autoLeave, finalCallType) => {
+            setIsVideoCallActive(false);
+            if (!autoLeave) {
+              try {
+                const formData = new FormData();
+                formData.append('receiverId', selectedConversation.id);
+                const prefix = status === 'missed' ? '[CALL_MISSED]' : '[CALL_ENDED]';
+                formData.append('content', `${prefix}|${finalCallType}|${durationSeconds}`);
+                await api.post('/chat/send', formData, {
+                  headers: { 'Content-Type': 'multipart/form-data' }
+                });
+                fetchMessages(selectedConversation.id);
+              } catch (e) { console.error(e); }
+            }
+          }}
+        />
+      )}
+
     </div>
   );
 }

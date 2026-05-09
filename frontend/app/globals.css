@@ -4,6 +4,8 @@
 @tailwind components;
 @tailwind utilities;
 
+@custom-variant dark (&:is(.dark *));
+
 @keyframes fadeIn {
   from {
     opacity: 0;
@@ -209,5 +211,19 @@ body {
 
 .animate-count-up {
   animation: count-up 0.8s ease-out forwards;
+}
+
+/* Force dark text on inputs, selects, and textareas to fix visibility issues */
+input, select, textarea {
+  color: #1f2937 !important;
+}
+
+input::placeholder, textarea::placeholder {
+  color: #9ca3af !important;
+}
+
+option {
+  color: #1f2937 !important;
+  background-color: #ffffff !important;
 }
 

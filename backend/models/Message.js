@@ -36,6 +36,18 @@ const Message = sequelize.define('Message', {
     type: DataTypes.DATE,
     allowNull: true,
   },
+  attachmentUrl: {
+    type: DataTypes.STRING,
+    allowNull: true,
+  },
+  attachmentType: {
+    type: DataTypes.STRING,
+    allowNull: true,
+  },
+  attachmentName: {
+    type: DataTypes.STRING,
+    allowNull: true,
+  },
 }, {
   tableName: 'messages',
   timestamps: true,

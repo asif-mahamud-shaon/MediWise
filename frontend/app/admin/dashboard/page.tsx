@@ -13,6 +13,7 @@ import AdminSidebar from '@/components/AdminSidebar';
 import AdminHeader from '@/components/AdminHeader';
 import { formatDoctorName } from '@/utils/doctorName';
 import DashboardContent from './DashboardContent';
+import GlobalModals from '@/components/GlobalModals';
 
 export default function AdminDashboardPage() {
   const { user, loading: authLoading, logout } = useAuth();
@@ -68,7 +69,7 @@ export default function AdminDashboardPage() {
 
   const fetchDashboardData = async () => {
     try {
-      setLoading(true);
+      if (!stats) setLoading(true);
       const [dashboardResponse, pendingDoctorsResponse, topDoctorsResponse] = await Promise.all([
         api.get('/admin/dashboard'),
         api.get('/doctors/admin/pending'),
@@ -126,11 +127,13 @@ export default function AdminDashboardPage() {
   }
 
   return (
-    <div className="flex min-h-screen bg-gray-50 dark:bg-gray-900 transition-colors">
+    <div className="flex min-h-screen bg-[#0a0f1c] text-white transition-colors">
+      <GlobalModals />
       <AdminSidebar activeSection={pathname || activeSection} onSectionChange={handleSectionChange} />
-      <main className="w-full lg:ml-64 flex-1 bg-gray-50 dark:bg-gray-900 transition-colors">
+      <main className="w-full lg:ml-64 flex-1 bg-[#0a0f1c] transition-colors">
         <AdminHeader 
           title={getSectionTitle()} 
+          stats={stats}
           onSearch={activeSection === '/admin/users' ? handleHeaderSearch : undefined}
           searchPlaceholder={activeSection === '/admin/users' ? 'Search users by name, email, or phone...' : undefined}
           onQuickAdd={{
@@ -165,16 +168,9 @@ export default function AdminDashboardPage() {
           }}
         />
 
-        <div className="p-8">
+        <div className="p-4 sm:px-6 lg:px-8 pb-8 pt-0">
           {(activeSection === '/admin/dashboard' || activeSection === '/dashboard') && stats && (
             <>
-              <div className="mb-6">
-                <h2 className="text-3xl font-bold text-gray-800 dark:text-gray-100 mb-2">
-                  {t('welcome_back')}, {user.name}!
-                </h2>
-                <p className="text-gray-600 dark:text-gray-400">{t('dashboard_overview') || "Here's an overview of your system"}</p>
-              </div>
-
               <DashboardContent stats={stats} onRefresh={fetchDashboardData} />
             </>
           )}
@@ -3614,7 +3610,11 @@ const AdminChatsManagementView = () => {
           </div>
         </div>
 
-        {/* Chat Area */}
+      <div className="flex-1 flex flex-col h-screen overflow-hidden">
+        <AdminHeader 
+          onMenuClick={() => {}} 
+          onSearch={(q) => setHeaderSearchQuery(q)} 
+        />
         <div className="flex-1 flex flex-col bg-gray-50 dark:bg-gray-900 transition-colors">
           {selectedConversation ? (
             <>
@@ -3720,6 +3720,7 @@ const AdminChatsManagementView = () => {
               </div>
             </div>
           )}
+        </div>
         </div>
       </div>
     </div>

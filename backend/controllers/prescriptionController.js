@@ -139,7 +139,7 @@ export const getAISuggestions = async (req, res) => {
     }
 
     const chatbot = new MedicalAIChatbot();
-    const suggestions = chatbot.generatePrescription(problemDescription);
+    const suggestions = await chatbot.generatePrescription(problemDescription);
 
     res.json({
       success: true,

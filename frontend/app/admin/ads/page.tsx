@@ -505,7 +505,7 @@ export default function AdminAdsPage() {
                     value={adForm.medicineName}
                     onChange={(e) => setAdForm({ ...adForm, medicineName: e.target.value })}
                     required
-                    className="w-full px-4 py-2 border-2 border-gray-300 rounded-xl focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
+                    className="w-full px-4 py-2 border-2 border-gray-300 rounded-xl focus:ring-2 focus:ring-teal-500 focus:border-teal-500 text-gray-900 bg-white"
                     placeholder="Enter medicine name"
                   />
                 </div>
@@ -519,7 +519,7 @@ export default function AdminAdsPage() {
                     value={adForm.indications}
                     onChange={(e) => setAdForm({ ...adForm, indications: e.target.value })}
                     required
-                    className="w-full px-4 py-2 border-2 border-gray-300 rounded-xl focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
+                    className="w-full px-4 py-2 border-2 border-gray-300 rounded-xl focus:ring-2 focus:ring-teal-500 focus:border-teal-500 text-gray-900 bg-white"
                     placeholder="e.g., Hypertension, Heart Disease, Angina, High Blood Pressure"
                   />
                   <p className="text-xs text-gray-500 mt-1">
@@ -535,7 +535,7 @@ export default function AdminAdsPage() {
                     type="text"
                     value={adForm.title}
                     onChange={(e) => setAdForm({ ...adForm, title: e.target.value })}
-                    className="w-full px-4 py-2 border-2 border-gray-300 rounded-xl focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
+                    className="w-full px-4 py-2 border-2 border-gray-300 rounded-xl focus:ring-2 focus:ring-teal-500 focus:border-teal-500 text-gray-900 bg-white"
                     placeholder="Enter ad title (optional)"
                   />
                 </div>
@@ -548,7 +548,7 @@ export default function AdminAdsPage() {
                     value={adForm.description}
                     onChange={(e) => setAdForm({ ...adForm, description: e.target.value })}
                     rows={3}
-                    className="w-full px-4 py-2 border-2 border-gray-300 rounded-xl focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
+                    className="w-full px-4 py-2 border-2 border-gray-300 rounded-xl focus:ring-2 focus:ring-teal-500 focus:border-teal-500 text-gray-900 bg-white"
                     placeholder="e.g., Effective beta-blocker medication that helps lower blood pressure and heart rate. Safe and widely prescribed."
                   />
                   <p className="text-xs text-gray-500 mt-1">
@@ -591,7 +591,7 @@ export default function AdminAdsPage() {
                     type="url"
                     value={adForm.link}
                     onChange={(e) => setAdForm({ ...adForm, link: e.target.value })}
-                    className="w-full px-4 py-2 border-2 border-gray-300 rounded-xl focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
+                    className="w-full px-4 py-2 border-2 border-gray-300 rounded-xl focus:ring-2 focus:ring-teal-500 focus:border-teal-500 text-gray-900 bg-white"
                     placeholder="https://example.com"
                   />
                 </div>
@@ -604,7 +604,7 @@ export default function AdminAdsPage() {
                     <select
                       value={adForm.departmentId}
                       onChange={(e) => setAdForm({ ...adForm, departmentId: e.target.value })}
-                      className="w-full px-4 py-2 border-2 border-gray-300 rounded-xl focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
+                      className="w-full px-4 py-2 border-2 border-gray-300 rounded-xl focus:ring-2 focus:ring-teal-500 focus:border-teal-500 text-gray-900 bg-white"
                     >
                       <option value="">All Departments</option>
                       {departments.map((dept) => (
@@ -622,7 +622,7 @@ export default function AdminAdsPage() {
                     <select
                       value={adForm.isNewMedicine ? 'new' : 'old'}
                       onChange={(e) => setAdForm({ ...adForm, isNewMedicine: e.target.value === 'new' })}
-                      className="w-full px-4 py-2 border-2 border-gray-300 rounded-xl focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
+                      className="w-full px-4 py-2 border-2 border-gray-300 rounded-xl focus:ring-2 focus:ring-teal-500 focus:border-teal-500 text-gray-900 bg-white"
                     >
                       <option value="old">Old Medicine</option>
                       <option value="new">New Medicine</option>

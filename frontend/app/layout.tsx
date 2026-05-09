@@ -5,6 +5,8 @@ import { AuthProvider } from "@/context/AuthContext";
 import { NotificationProvider } from "@/context/NotificationContext";
 import { ThemeProvider } from "@/context/ThemeContext";
 import { LanguageProvider } from "@/context/LanguageContext";
+import AIChatbot from "@/components/AIChatbot";
+import GlobalCallListener from "@/components/GlobalCallListener";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -36,7 +38,9 @@ export default function RootLayout({
           <LanguageProvider>
             <AuthProvider>
               <NotificationProvider>
+                <GlobalCallListener />
                 {children}
+                <AIChatbot />
               </NotificationProvider>
             </AuthProvider>
           </LanguageProvider>

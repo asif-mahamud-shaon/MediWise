@@ -3,6 +3,12 @@ import Appointment from '../models/Appointment.js';
 import Doctor from '../models/Doctor.js';
 import User from '../models/User.js';
 import { processFeeSplit } from './paymentController.js';
+import twilio from 'twilio';
+
+let twilioClient = null;
+if (process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN) {
+  twilioClient = twilio(process.env.TWILIO_ACCOUNT_SID, process.env.TWILIO_AUTH_TOKEN);
+}
 
 export const createAppointment = async (req, res) => {
   try {
@@ -28,6 +34,19 @@ export const createAppointment = async (req, res) => {
         },
       ],
     });
+
+    if (twilioClient && appointmentWithDetails.patient && appointmentWithDetails.patient.phone) {
+      try {
+        await twilioClient.messages.create({
+          body: `Hello ${appointmentWithDetails.patient.name},\n\nYour appointment with Dr. ${appointmentWithDetails.doctor.user.name} on ${appointmentDate} at ${appointmentTime} is Confirmed.\n\nThank you for choosing MediWise!`,
+          from: process.env.TWILIO_PHONE_NUMBER || '+1234567890',
+          to: appointmentWithDetails.patient.phone,
+        });
+        console.log('✅ Confirmation SMS sent successfully!');
+      } catch (smsError) {
+        console.error('⚠️ Twilio SMS failed (Check Twilio verified numbers):', smsError.message);
+      }
+    }
 
     res.status(201).json({
       success: true,

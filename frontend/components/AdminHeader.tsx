@@ -22,7 +22,9 @@ import {
   FiVolumeX,
   FiGlobe,
   FiChevronLeft,
-  FiChevronRight
+  FiChevronRight,
+  FiMenu,
+  FiMaximize
 } from 'react-icons/fi';
 
 interface AdminHeaderProps {
@@ -45,6 +47,7 @@ interface AdminHeaderProps {
     onAddAppointment?: () => void;
     onAddAdvertisement?: () => void;
   };
+  stats?: any;
 }
 
 const AdminHeader = ({
@@ -56,6 +59,7 @@ const AdminHeader = ({
   actionButton,
   filterButton,
   onQuickAdd,
+  stats,
 }: AdminHeaderProps) => {
   const { user, logout } = useAuth();
   const { showNotification } = useNotification();
@@ -67,10 +71,7 @@ const AdminHeader = ({
   const [showNotifications, setShowNotifications] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showCalendar, setShowCalendar] = useState(false);
-  const [notifications] = useState([
-    { id: 1, title: 'New appointment request', message: 'Dr. Smith has a new appointment', time: '2 min ago', read: false },
-    { id: 2, title: 'System update', message: 'Scheduled maintenance tonight', time: '1 hour ago', read: false },
-  ]);
+  const [notifications, setNotifications] = useState<any[]>([]);
   const [flaggedItems] = useState(4);
   const [completedFlags] = useState(1);
   const [currentDate, setCurrentDate] = useState(new Date());
@@ -78,6 +79,40 @@ const AdminHeader = ({
   const notificationsRef = useRef<HTMLDivElement>(null);
   const settingsRef = useRef<HTMLDivElement>(null);
   const calendarRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (stats) {
+      const newNotifications = [];
+      if (stats.stats?.pendingAppointments > 0) {
+        newNotifications.push({
+          id: 'pending_appointments',
+          title: 'Pending Appointments',
+          message: `There are ${stats.stats.pendingAppointments} appointments waiting for approval.`,
+          time: 'Just now',
+          read: false
+        });
+      }
+      if (stats.pendingDoctors?.length > 0) {
+        newNotifications.push({
+          id: 'pending_doctors',
+          title: 'Doctor Verifications',
+          message: `There are ${stats.pendingDoctors.length} doctors waiting for verification.`,
+          time: 'Just now',
+          read: false
+        });
+      }
+      
+      setNotifications(prev => {
+        return newNotifications.map(n => {
+          const existing = prev.find((p: any) => p.id === n.id);
+          if (existing && existing.message === n.message) {
+            return { ...n, read: existing.read };
+          }
+          return n;
+        });
+      });
+    }
+  }, [stats]);
 
   const getInitials = (name: string) => {
     return name
@@ -124,6 +159,10 @@ const AdminHeader = ({
 
   const unreadNotificationsCount = notifications.filter(n => !n.read).length;
 
+  const markAllAsRead = () => {
+    setNotifications(notifications.map(n => ({ ...n, read: true })));
+  };
+
   const handleProfileSettings = () => {
     setShowUserMenu(false);
     // Navigate to profile page based on user role
@@ -157,12 +196,18 @@ const AdminHeader = ({
 
   const handleLogout = () => {
     setShowUserMenu(false);
-    // Show confirmation using notification - user can proceed with logout
-    if (window.confirm('Are you sure you want to logout?')) {
-      showNotification('Logging out...', 'info', 1000);
-      setTimeout(() => {
-        logout();
-      }, 500);
+    logout();
+  };
+
+  const handleFullscreen = () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch((err) => {
+        console.error(`Error attempting to enable fullscreen: ${err.message}`);
+      });
+    } else {
+      if (document.exitFullscreen) {
+        document.exitFullscreen();
+      }
     }
   };
 
@@ -182,442 +227,196 @@ const AdminHeader = ({
   }, [quickAddMenu]);
 
   return (
-    <header className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-8 py-4 sticky top-0 z-20 transition-colors">
+    <header className="bg-[#0a0f1c] px-4 sm:px-8 py-4 sticky top-0 z-20">
       <div className="flex items-center justify-between">
-        {/* Left Section - Title and Back Button */}
-        <div className="flex items-center gap-4">
-          {backButton && (
-            <button
-              onClick={onBack}
-              className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors"
-            >
-              <svg className="w-5 h-5 text-gray-600 dark:text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-              </svg>
-            </button>
+        
+        {/* Left Section - Menu & Search */}
+        <div className="flex items-center gap-4 flex-1">
+          {/* Menu Button */}
+          <button className="w-10 h-10 flex items-center justify-center bg-[#111827] border border-[#1f2937] hover:border-gray-600 rounded-xl transition-colors">
+            <FiMenu className="text-gray-400 text-lg" />
+          </button>
+          
+          {/* Title (hidden if Dashboard, to match screenshot) */}
+          {title !== 'Dashboard' && (
+            <div className="flex items-center gap-4">
+              {backButton && (
+                <button
+                  onClick={onBack}
+                  className="p-2 hover:bg-[#1f2937] rounded-lg transition-colors"
+                >
+                  <FiChevronLeft className="w-5 h-5 text-gray-400" />
+                </button>
+              )}
+              <h1 className="text-xl font-semibold text-white">
+                {title ? (t(title.toLowerCase().replace(/\s+/g, '_')) || title) : 'Admin Dashboard'}
+              </h1>
+            </div>
           )}
-          <h1 className="text-2xl font-bold text-gray-800 dark:text-gray-100">
-            {title ? (t(title.toLowerCase().replace(/\s+/g, '_')) || title) : 'Admin Dashboard'}
-          </h1>
-        </div>
 
-        {/* Center Section - Search */}
-        <div className="flex-1 max-w-md mx-8">
-          <div className="relative">
-            <FiSearch className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 dark:text-gray-500" />
-            <input
-              type="text"
-              placeholder={searchPlaceholder}
-              value={searchQuery}
-              onChange={handleSearch}
-              className="w-full pl-10 pr-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            />
+          {/* Search */}
+          <div className="hidden md:flex items-center max-w-md w-full ml-2">
+            <div className="relative w-full">
+              <FiSearch className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500" />
+              <input
+                type="text"
+                placeholder="Search for anything..."
+                value={searchQuery}
+                onChange={handleSearch}
+                className="w-full pl-10 pr-10 py-2.5 bg-[#111827] border border-[#1f2937] hover:border-gray-700 focus:border-blue-500 rounded-xl text-gray-200 text-sm focus:outline-none transition-colors"
+              />
+              <button className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-500 hover:text-gray-300">
+                <FiPlus className="text-sm" />
+              </button>
+            </div>
           </div>
         </div>
 
         {/* Right Section - Actions and User */}
-        <div className="flex items-center gap-4">
-          {actionButton && (
-            <button
-              onClick={actionButton.onClick}
-              className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm font-medium"
-            >
-              {actionButton.icon || <FiPlus className="text-lg" />}
-              {actionButton.label}
-            </button>
-          )}
+        <div className="flex items-center gap-3">
           
-          {filterButton && (
-            <button
-              onClick={filterButton.onClick}
-              className="flex items-center gap-2 px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors text-sm font-medium text-gray-700 dark:text-gray-300"
-            >
-              <FiFilter className="text-lg" />
-              Filters
-            </button>
-          )}
-
-          {/* Quick Add Button */}
+          {/* Quick Add (+) */}
           <div className="relative" ref={quickAddRef}>
             <button 
               onClick={() => setQuickAddMenu(!quickAddMenu)}
-              className="relative p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors"
+              className="w-10 h-10 flex items-center justify-center bg-blue-600/10 border border-blue-500/30 text-blue-500 hover:bg-blue-600/20 rounded-xl transition-colors"
             >
-              <FiPlus className="text-xl text-gray-600 dark:text-gray-300" />
+              <FiPlus className="text-lg" />
             </button>
             {quickAddMenu && (
-              <div className="absolute right-0 mt-2 w-48 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 py-2 z-50">
-                <button 
-                  onClick={() => {
-                    setQuickAddMenu(false);
-                    if (onQuickAdd?.onAddUser) {
-                      onQuickAdd.onAddUser();
-                    } else {
-                      router.push('/admin/users');
-                      showNotification('Navigate to Users section', 'info');
-                    }
-                  }}
-                  className="w-full text-left px-4 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
-                >
-                  Add User
-                </button>
-                <button 
-                  onClick={() => {
-                    setQuickAddMenu(false);
-                    if (onQuickAdd?.onAddDoctor) {
-                      onQuickAdd.onAddDoctor();
-                    } else {
-                      router.push('/admin/doctors');
-                      showNotification('Navigate to Doctors section', 'info');
-                    }
-                  }}
-                  className="w-full text-left px-4 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
-                >
-                  Add Doctor
-                </button>
-                <button 
-                  onClick={() => {
-                    setQuickAddMenu(false);
-                    if (onQuickAdd?.onAddAppointment) {
-                      onQuickAdd.onAddAppointment();
-                    } else {
-                      router.push('/admin/appointments');
-                      showNotification('Navigate to Appointments section', 'info');
-                    }
-                  }}
-                  className="w-full text-left px-4 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
-                >
-                  Add Appointment
-                </button>
-                <button 
-                  onClick={() => {
-                    setQuickAddMenu(false);
-                    if (onQuickAdd?.onAddAdvertisement) {
-                      onQuickAdd.onAddAdvertisement();
-                    } else {
-                      router.push('/admin/ads');
-                      showNotification('Navigate to Advertisements section', 'info');
-                    }
-                  }}
-                  className="w-full text-left px-4 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
-                >
-                  Add Advertisement
-                </button>
+              <div className="absolute right-0 mt-2 w-48 bg-[#111827] rounded-xl shadow-lg border border-[#1f2937] py-2 z-50">
+                <button onClick={() => { setQuickAddMenu(false); window.dispatchEvent(new CustomEvent('openGlobalModal', { detail: 'addUser' })); }} className="w-full text-left px-4 py-2 text-sm text-gray-300 hover:bg-[#1f2937] transition-colors">Add User</button>
+                <button onClick={() => { setQuickAddMenu(false); window.dispatchEvent(new CustomEvent('openGlobalModal', { detail: 'addDoctor' })); }} className="w-full text-left px-4 py-2 text-sm text-gray-300 hover:bg-[#1f2937] transition-colors">Add Doctor</button>
+                <button onClick={() => { setQuickAddMenu(false); window.dispatchEvent(new CustomEvent('openGlobalModal', { detail: 'addAppointment' })); }} className="w-full text-left px-4 py-2 text-sm text-gray-300 hover:bg-[#1f2937] transition-colors">Add Appointment</button>
               </div>
             )}
           </div>
 
-          {/* Notifications Button */}
+          {/* Notifications */}
           <div className="relative" ref={notificationsRef}>
             <button 
               onClick={() => setShowNotifications(!showNotifications)}
-              className="relative p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors"
+              className="relative w-10 h-10 flex items-center justify-center bg-[#111827] border border-red-500/30 hover:bg-[#1f2937] rounded-xl transition-colors"
             >
-              <FiBell className="text-xl text-gray-600 dark:text-gray-300" />
+              <FiBell className="text-gray-400 text-lg" />
               {unreadNotificationsCount > 0 && (
-                <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full"></span>
+                <span className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 border border-[#0a0f1c] text-white text-[10px] font-bold flex items-center justify-center rounded-full">
+                  {unreadNotificationsCount}
+                </span>
               )}
             </button>
             {showNotifications && (
-              <div className="absolute right-0 mt-2 w-80 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 py-2 z-50 max-h-96 overflow-y-auto">
-                <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between">
-                  <h3 className="font-semibold text-gray-800 dark:text-gray-100">Notifications</h3>
-                  <button className="text-xs text-blue-600 dark:text-blue-400 hover:underline">Mark all as read</button>
+              <div className="absolute right-0 mt-2 w-80 bg-[#111827] rounded-xl shadow-lg border border-[#1f2937] py-2 z-50 max-h-96 overflow-y-auto">
+                <div className="px-4 py-3 border-b border-[#1f2937] flex items-center justify-between">
+                  <h3 className="font-semibold text-white">Notifications</h3>
+                  {unreadNotificationsCount > 0 && (
+                    <button onClick={markAllAsRead} className="text-xs text-blue-400 hover:text-blue-300 font-medium">Mark all as read</button>
+                  )}
                 </div>
-                <div className="divide-y divide-gray-200 dark:divide-gray-700">
+                <div className="divide-y divide-[#1f2937]">
                   {notifications.map((notification) => (
-                    <div key={notification.id} className="px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-700 cursor-pointer">
-                      <p className="text-sm font-medium text-gray-800 dark:text-gray-100">{notification.title}</p>
-                      <p className="text-xs text-gray-600 dark:text-gray-400 mt-1">{notification.message}</p>
-                      <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">{notification.time}</p>
+                    <div key={notification.id} className={`px-4 py-3 cursor-pointer transition-colors ${!notification.read ? 'bg-[#1f2937]/50 border-l-2 border-blue-500' : 'hover:bg-[#1f2937]'}`}>
+                      <div className="flex justify-between items-start">
+                        <p className={`text-sm ${!notification.read ? 'font-semibold text-white' : 'font-medium text-gray-200'}`}>{notification.title}</p>
+                        <span className="text-[10px] text-gray-400 whitespace-nowrap ml-2 mt-0.5">{notification.time}</span>
+                      </div>
+                      <p className="text-xs text-gray-400 mt-1">{notification.message}</p>
                     </div>
                   ))}
                 </div>
-                <div className="px-4 py-2 border-t border-gray-200 dark:border-gray-700">
-                  <button className="w-full text-center text-sm text-blue-600 dark:text-blue-400 hover:underline">
-                    View all notifications
-                  </button>
-                </div>
               </div>
             )}
           </div>
 
-          {/* Settings Button */}
-          <div className="relative" ref={settingsRef}>
-            <button 
-              onClick={() => setShowSettings(!showSettings)}
-              className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors"
-            >
-              <FiSettings className="text-xl text-gray-600 dark:text-gray-300" />
-            </button>
-            {showSettings && (
-              <div className="absolute right-0 mt-2 w-96 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 z-50">
-                <div className="p-4 border-b border-gray-200 dark:border-gray-700">
-                  <div className="flex items-center justify-between">
-                    <h3 className="font-semibold text-gray-800 dark:text-gray-100">Settings</h3>
-                    <button 
-                      onClick={() => setShowSettings(false)}
-                      className="p-1 hover:bg-gray-100 dark:hover:bg-gray-700 rounded"
-                    >
-                      <FiX className="text-gray-600 dark:text-gray-300" />
-                    </button>
-                  </div>
-                </div>
-                <div className="p-4 space-y-4 max-h-96 overflow-y-auto">
-                  {/* Dark Mode Toggle */}
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      {theme === 'dark' ? (
-                        <FiMoon className="text-xl text-gray-600 dark:text-gray-300" />
-                      ) : (
-                        <FiSun className="text-xl text-gray-600 dark:text-gray-300" />
-                      )}
-                      <div>
-                        <p className="text-sm font-medium text-gray-800 dark:text-gray-100">{t('dark_mode')}</p>
-                        <p className="text-xs text-gray-500 dark:text-gray-400">{t('toggle_dark_theme')}</p>
-                      </div>
-                    </div>
-                    <button
-                      onClick={toggleTheme}
-                      className={`relative w-12 h-6 rounded-full transition-colors ${
-                        theme === 'dark' ? 'bg-blue-600' : 'bg-gray-300'
-                      }`}
-                    >
-                      <span
-                        className={`absolute top-1 left-1 w-4 h-4 bg-white rounded-full transition-transform ${
-                          theme === 'dark' ? 'translate-x-6' : 'translate-x-0'
-                        }`}
-                      />
-                    </button>
-                  </div>
-
-                  {/* Language Settings */}
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <FiGlobe className="text-xl text-gray-600 dark:text-gray-300" />
-                      <div>
-                        <p className="text-sm font-medium text-gray-800 dark:text-gray-100">{t('language')}</p>
-                        <p className="text-xs text-gray-500 dark:text-gray-400">{t('choose_language')}</p>
-                      </div>
-                    </div>
-                    <select 
-                      value={language}
-                      onChange={(e) => setLanguage(e.target.value as 'en' | 'bn' | 'hi')}
-                      className="px-3 py-1 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-100 text-sm"
-                    >
-                      <option value="en">English</option>
-                      <option value="bn">বাংলা</option>
-                      <option value="hi">Hindi</option>
-                    </select>
-                  </div>
-
-                  {/* Notification Sound */}
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <FiVolume2 className="text-xl text-gray-600 dark:text-gray-300" />
-                      <div>
-                        <p className="text-sm font-medium text-gray-800 dark:text-gray-100">{t('notification_sound')}</p>
-                        <p className="text-xs text-gray-500 dark:text-gray-400">{t('enable_sound_alerts')}</p>
-                      </div>
-                    </div>
-                    <button className="w-12 h-6 rounded-full bg-blue-600 relative">
-                      <span className="absolute top-1 right-1 w-4 h-4 bg-white rounded-full" />
-                    </button>
-                  </div>
-
-                  {/* Auto-refresh */}
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-sm font-medium text-gray-800 dark:text-gray-100">{t('auto_refresh')}</p>
-                      <p className="text-xs text-gray-500 dark:text-gray-400">{t('auto_refresh_desc')}</p>
-                    </div>
-                    <button className="w-12 h-6 rounded-full bg-blue-600 relative">
-                      <span className="absolute top-1 right-1 w-4 h-4 bg-white rounded-full" />
-                    </button>
-                  </div>
-
-                  {/* Data Preferences */}
-                  <div className="pt-4 border-t border-gray-200 dark:border-gray-700">
-                    <p className="text-sm font-medium text-gray-800 dark:text-gray-100 mb-2">{t('data_preferences')}</p>
-                    <div className="space-y-2">
-                      <label className="flex items-center gap-2">
-                        <input type="checkbox" className="rounded" />
-                        <span className="text-sm text-gray-700 dark:text-gray-300">{t('save_search_history')}</span>
-                      </label>
-                      <label className="flex items-center gap-2">
-                        <input type="checkbox" className="rounded" />
-                        <span className="text-sm text-gray-700 dark:text-gray-300">{t('enable_analytics')}</span>
-                      </label>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Calendar Button */}
-          <div className="relative" ref={calendarRef}>
+          {/* Calendar */}
+          <div className="relative hidden sm:block" ref={calendarRef}>
             <button 
               onClick={() => setShowCalendar(!showCalendar)}
-              className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors"
+              className="w-10 h-10 flex items-center justify-center bg-[#111827] border border-emerald-500/30 hover:bg-[#1f2937] rounded-xl transition-colors"
             >
-              <FiCalendar className="text-xl text-gray-600 dark:text-gray-300" />
+              <FiCalendar className="text-gray-400 text-lg" />
             </button>
             {showCalendar && (
-              <div className="absolute right-0 mt-2 w-80 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 p-4 z-50">
-                <div className="flex items-center justify-between mb-4">
-                  <h3 className="font-semibold text-gray-800 dark:text-gray-100">{t('calendar')}</h3>
-                  <button 
-                    onClick={() => setShowCalendar(false)}
-                    className="p-1 hover:bg-gray-100 dark:hover:bg-gray-700 rounded"
-                  >
-                    <FiX className="text-gray-600 dark:text-gray-300" />
-                  </button>
-                </div>
-                
-                {/* Calendar Widget */}
-                <div>
-                  {/* Month Navigation */}
-                  <div className="flex items-center justify-between mb-4">
-                    <button
-                      onClick={() => setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1))}
-                      className="p-1 hover:bg-gray-100 dark:hover:bg-gray-700 rounded"
-                    >
-                      <FiChevronLeft className="text-gray-600 dark:text-gray-300" />
-                    </button>
-                    <h4 className="text-sm font-semibold text-gray-800 dark:text-gray-100">
-                      {currentDate.toLocaleDateString(language === 'bn' ? 'bn-BD' : language === 'hi' ? 'hi-IN' : 'en-US', { month: 'long', year: 'numeric' })}
-                    </h4>
-                    <button
-                      onClick={() => setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 1))}
-                      className="p-1 hover:bg-gray-100 dark:hover:bg-gray-700 rounded"
-                    >
-                      <FiChevronRight className="text-gray-600 dark:text-gray-300" />
-                    </button>
+              <div className="absolute right-0 mt-2 w-64 bg-[#111827] rounded-xl shadow-lg border border-[#1f2937] p-4 z-50">
+                <p className="text-sm font-semibold text-white mb-3">Today's Schedule</p>
+                <div className="space-y-3">
+                  <div className="bg-[#1f2937]/50 rounded-lg p-2.5 border border-[#1f2937]">
+                    <p className="text-xs font-medium text-emerald-400">10:00 AM</p>
+                    <p className="text-sm text-gray-200 mt-1">Staff Meeting</p>
                   </div>
-
-                  {/* Day Headers */}
-                  <div className="grid grid-cols-7 gap-1 mb-2">
-                    {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((day, i) => (
-                      <div key={i} className="text-xs font-semibold text-gray-500 dark:text-gray-400 text-center py-1">{day}</div>
-                    ))}
-                  </div>
-
-                  {/* Calendar Days */}
-                  <div className="grid grid-cols-7 gap-1">
-                    {(() => {
-                      const year = currentDate.getFullYear();
-                      const month = currentDate.getMonth();
-                      const firstDay = new Date(year, month, 1).getDay();
-                      const daysInMonth = new Date(year, month + 1, 0).getDate();
-                      const today = new Date();
-                      
-                      const days = [];
-                      
-                      // Empty cells for days before month starts
-                      for (let i = 0; i < firstDay; i++) {
-                        days.push(<div key={`empty-${i}`} className="h-8"></div>);
-                      }
-                      
-                      // Days of the month
-                      for (let day = 1; day <= daysInMonth; day++) {
-                        const date = new Date(year, month, day);
-                        const isToday = date.toDateString() === today.toDateString();
-                        const isCurrentMonth = date.getMonth() === month;
-                        
-                        days.push(
-                          <button
-                            key={day}
-                            className={`h-8 w-8 rounded text-xs font-medium transition-colors ${
-                              isToday
-                                ? 'bg-blue-600 text-white dark:bg-blue-500'
-                                : isCurrentMonth
-                                ? 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'
-                                : 'text-gray-400 dark:text-gray-600'
-                            }`}
-                          >
-                            {day}
-                          </button>
-                        );
-                      }
-                      
-                      return days;
-                    })()}
-                  </div>
-
-                  {/* Today Button */}
-                  <div className="mt-4 pt-4 border-t border-gray-200 dark:border-gray-700">
-                    <button
-                      onClick={() => {
-                        setCurrentDate(new Date());
-                        showNotification(t('calendar_today'), 'info');
-                      }}
-                      className="w-full px-3 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
-                    >
-                      {t('today')}
-                    </button>
-                  </div>
-
-                  {/* Current Date Display */}
-                  <div className="mt-3 text-center">
-                    <p className="text-xs text-gray-500 dark:text-gray-400">
-                      {t('today')}: {new Date().toLocaleDateString(language === 'bn' ? 'bn-BD' : language === 'hi' ? 'hi-IN' : 'en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
-                    </p>
+                  <div className="bg-[#1f2937]/50 rounded-lg p-2.5 border border-[#1f2937]">
+                    <p className="text-xs font-medium text-blue-400">02:30 PM</p>
+                    <p className="text-sm text-gray-200 mt-1">Doctor Interviews</p>
                   </div>
                 </div>
+                <button onClick={() => { setShowCalendar(false); router.push('/admin/appointments'); }} className="w-full mt-3 py-2 bg-[#1f2937] hover:bg-gray-700 text-xs font-medium text-white rounded-lg transition-colors">
+                  View Full Calendar
+                </button>
               </div>
             )}
           </div>
 
-          {/* Flagged Items Button */}
+          {/* Settings */}
+          <div className="relative hidden sm:block" ref={settingsRef}>
+            <button 
+              onClick={() => setShowSettings(!showSettings)}
+              className="w-10 h-10 flex items-center justify-center bg-[#111827] border border-[#1f2937] hover:bg-[#1f2937] rounded-xl transition-colors"
+            >
+              <FiSettings className="text-gray-400 text-lg" />
+            </button>
+            {showSettings && (
+              <div className="absolute right-0 mt-2 w-48 bg-[#111827] rounded-xl shadow-lg border border-[#1f2937] py-2 z-50">
+                <p className="px-4 py-2 text-xs font-bold text-gray-500 uppercase tracking-wider">Quick Settings</p>
+                <button onClick={() => { setShowSettings(false); toggleTheme(); }} className="w-full text-left px-4 py-2 text-sm text-gray-300 hover:bg-[#1f2937] flex items-center justify-between transition-colors">
+                  <span>Theme</span>
+                  {theme === 'dark' ? <FiMoon className="text-xs text-blue-400" /> : <FiSun className="text-xs text-yellow-400" />}
+                </button>
+                <button onClick={() => { setShowSettings(false); setLanguage(language === 'en' ? 'bn' : 'en'); }} className="w-full text-left px-4 py-2 text-sm text-gray-300 hover:bg-[#1f2937] flex items-center justify-between transition-colors">
+                  <span>Language</span>
+                  <span className="text-[10px] font-bold bg-[#1f2937] px-1.5 py-0.5 rounded text-gray-400">{language.toUpperCase()}</span>
+                </button>
+                <div className="border-t border-[#1f2937] my-2"></div>
+                <button onClick={() => { setShowSettings(false); router.push('/admin/profile'); }} className="w-full text-left px-4 py-2 text-sm text-gray-300 hover:bg-[#1f2937] transition-colors">Profile Settings</button>
+                <button onClick={() => { setShowSettings(false); router.push('/admin/settings/system'); }} className="w-full text-left px-4 py-2 text-sm text-gray-300 hover:bg-[#1f2937] transition-colors">System Preferences</button>
+                <button onClick={() => { setShowSettings(false); router.push('/admin/settings/notifications'); }} className="w-full text-left px-4 py-2 text-sm text-gray-300 hover:bg-[#1f2937] transition-colors">Notification Settings</button>
+              </div>
+            )}
+          </div>
+
+          {/* Expand */}
           <button 
-            onClick={() => showNotification(`${t('flagged_items') || 'Flagged items'}: ${completedFlags}/${flaggedItems}`, 'info')}
-            className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors flex items-center gap-1"
+            onClick={handleFullscreen}
+            className="hidden sm:flex w-10 h-10 items-center justify-center bg-[#111827] border border-[#1f2937] hover:bg-[#1f2937] rounded-xl transition-colors"
           >
-            <FiFlag className="text-xl text-gray-600 dark:text-gray-300" />
-            <span className="text-sm text-gray-600 dark:text-gray-300">{completedFlags}/{flaggedItems}</span>
+            <FiMaximize className="text-gray-400 text-lg" />
           </button>
 
-          {/* User Profile Dropdown */}
-          <div className="relative" ref={userMenuRef}>
+          {/* User Profile */}
+          <div className="relative ml-2" ref={userMenuRef}>
             <button
               onClick={() => setShowUserMenu(!showUserMenu)}
-              className="flex items-center gap-3 px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors"
+              className="flex items-center gap-3 pl-2 pr-1 py-1 hover:bg-[#1f2937] rounded-xl transition-colors"
             >
-              <div className="w-8 h-8 rounded-full bg-gradient-to-br from-teal-400 to-indigo-500 flex items-center justify-center text-white text-xs font-bold">
+              <div className="w-10 h-10 rounded-full bg-[#3b82f6] flex items-center justify-center text-white text-sm font-bold shadow-md">
                 {getInitials(user?.name || 'Admin')}
               </div>
-              <div className="text-left hidden md:block">
-                <p className="text-sm font-medium text-gray-900 dark:text-gray-100">{user?.name || 'Admin User'}</p>
-                <p className="text-xs text-gray-500 dark:text-gray-400">Super admin</p>
+              <div className="text-left hidden md:block mr-2">
+                <p className="text-sm font-semibold text-white">{user?.name || 'Admin User'}</p>
+                <p className="text-xs text-gray-400">Super Admin</p>
               </div>
-              <FiChevronDown className={`text-gray-600 dark:text-gray-300 hidden md:block transition-transform ${showUserMenu ? 'rotate-180' : ''}`} />
+              <FiChevronDown className={`text-gray-500 hidden md:block transition-transform ${showUserMenu ? 'rotate-180' : ''}`} />
             </button>
 
             {showUserMenu && (
-              <div className="absolute right-0 mt-2 w-48 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 py-2 z-50">
-                <button
-                  onClick={handleProfileSettings}
-                  className="w-full text-left px-4 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
-                >
-                  Profile Settings
-                </button>
-                <button
-                  onClick={handleAccountSettings}
-                  className="w-full text-left px-4 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
-                >
-                  Account Settings
-                </button>
-                <div className="border-t border-gray-200 dark:border-gray-700 my-2"></div>
-                <button
-                  onClick={handleLogout}
-                  className="w-full text-left px-4 py-2 text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
-                >
-                  Logout
-                </button>
+              <div className="absolute right-0 mt-2 w-48 bg-[#111827] rounded-xl shadow-lg border border-[#1f2937] py-2 z-50">
+                <button onClick={handleProfileSettings} className="w-full text-left px-4 py-2 text-sm text-gray-300 hover:bg-[#1f2937] transition-colors">Profile Settings</button>
+                <button onClick={handleAccountSettings} className="w-full text-left px-4 py-2 text-sm text-gray-300 hover:bg-[#1f2937] transition-colors">Account Settings</button>
+                <div className="border-t border-[#1f2937] my-2"></div>
+                <button onClick={handleLogout} className="w-full text-left px-4 py-2 text-sm text-red-400 hover:bg-red-500/10 transition-colors">Logout</button>
               </div>
             )}
           </div>
+          
         </div>
       </div>
     </header>

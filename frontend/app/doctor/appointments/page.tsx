@@ -8,7 +8,7 @@ import DoctorSidebar from '@/components/DoctorSidebar';
 import Loading from '@/components/Loading';
 import api from '@/lib/api';
 import { format, parseISO, addDays, subDays } from 'date-fns';
-import { FiCalendar, FiClock, FiUser, FiChevronLeft, FiChevronRight, FiX, FiCheck, FiCheckCircle, FiFileText } from 'react-icons/fi';
+import { FiCalendar, FiClock, FiUser, FiChevronLeft, FiChevronRight, FiX, FiCheck, FiCheckCircle, FiFileText, FiVideo } from 'react-icons/fi';
 
 export default function DoctorAppointmentsPage() {
   const { user, loading: authLoading, logout } = useAuth();
@@ -408,6 +408,18 @@ export default function DoctorAppointmentsPage() {
                     <FiFileText className="text-lg" />
                     Create Prescription
                   </button>
+                  {selectedAppointment.status === 'confirmed' && (
+                    <button
+                      onClick={() => {
+                        router.push(`/consultation/${selectedAppointment.id}`);
+                        setShowModal(false);
+                      }}
+                      className="flex-1 min-w-[100px] px-4 py-3 bg-teal-600 dark:bg-teal-700 text-white rounded-lg hover:bg-teal-700 dark:hover:bg-teal-600 font-medium transition-colors flex items-center justify-center gap-2"
+                    >
+                      <FiVideo className="text-lg" />
+                      Join Video Call
+                    </button>
+                  )}
                   {selectedAppointment.status === 'pending' && (
                     <button
                       onClick={() => handleStatusUpdate(selectedAppointment.id, 'confirmed')}

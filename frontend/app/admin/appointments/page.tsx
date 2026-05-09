@@ -9,7 +9,7 @@ import AdminHeader from '@/components/AdminHeader';
 import Loading from '@/components/Loading';
 import api from '@/lib/api';
 import { format, parseISO } from 'date-fns';
-import { FiX, FiCalendar, FiPlus } from 'react-icons/fi';
+import { FiX, FiCalendar, FiPlus, FiVideo } from 'react-icons/fi';
 import { formatDoctorName } from '@/utils/doctorName';
 
 export default function AdminAppointmentsPage() {
@@ -319,15 +319,26 @@ export default function AdminAppointmentsPage() {
                           </span>
                         </td>
                         <td className="px-6 py-4 text-right">
-                          <button
-                            onClick={() => {
-                              setSelectedAppointment(appointment);
-                              setShowModal(true);
-                            }}
-                            className="px-3 py-1 text-sm text-teal-600 hover:text-teal-700 font-medium"
-                          >
-                            View Details
-                          </button>
+                          <div className="flex justify-end gap-2 items-center">
+                            {appointment.status === 'confirmed' && (
+                              <button
+                                onClick={() => router.push(`/consultation/${appointment.id}`)}
+                                className="px-3 py-1 text-sm bg-indigo-100 text-indigo-700 hover:bg-indigo-200 rounded-lg font-medium flex items-center gap-1 transition-colors"
+                                title="Monitor Video Call"
+                              >
+                                <FiVideo /> Monitor
+                              </button>
+                            )}
+                            <button
+                              onClick={() => {
+                                setSelectedAppointment(appointment);
+                                setShowModal(true);
+                              }}
+                              className="px-3 py-1 text-sm text-teal-600 hover:text-teal-700 font-medium bg-teal-50 hover:bg-teal-100 rounded-lg transition-colors"
+                            >
+                              View Details
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))
@@ -414,7 +425,19 @@ export default function AdminAppointmentsPage() {
                   </div>
                 </div>
 
-                <div className="p-6 border-t-2 border-gray-200 bg-gray-50">
+                <div className="p-6 border-t-2 border-gray-200 bg-gray-50 flex gap-3 flex-wrap">
+                  {selectedAppointment.status === 'confirmed' && (
+                    <button
+                      onClick={() => {
+                        router.push(`/consultation/${selectedAppointment.id}`);
+                        setShowModal(false);
+                      }}
+                      className="flex-1 min-w-[200px] px-4 py-3 bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 font-medium transition-colors flex items-center justify-center gap-2"
+                    >
+                      <FiVideo className="text-lg" />
+                      Monitor Video Call
+                    </button>
+                  )}
                   <button
                     onClick={() => {
                       setShowModal(false);

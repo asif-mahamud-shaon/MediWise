@@ -13,7 +13,7 @@ import Blog from './Blog.js';
 import JobApplication from './JobApplication.js';
 import Staff from './Staff.js';
 import Payment from './Payment.js';
-
+import ContactMessage from './ContactMessage.js';
 const models = {
   User,
   Department,
@@ -29,6 +29,7 @@ const models = {
   JobApplication,
   Staff,
   Payment,
+  ContactMessage,
   sequelize,
 };
 
@@ -49,5 +50,6 @@ export {
   JobApplication,
   Staff,
   Payment,
+  ContactMessage,
   sequelize,
 };

@@ -6,6 +6,7 @@ import PublicHeader from '@/components/PublicHeader';
 import PublicFooter from '@/components/PublicFooter';
 import { FiMail, FiPhone, FiMapPin, FiSend, FiClock, FiMessageCircle } from 'react-icons/fi';
 import { useNotification } from '@/context/NotificationContext';
+import api from '@/lib/api';
 
 export default function ContactUsPage() {
   const { showNotification } = useNotification();
@@ -17,11 +18,21 @@ export default function ContactUsPage() {
     message: ''
   });
 
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    // Handle form submission
-    showNotification('Thank you for your message! We will get back to you soon.', 'success');
-    setFormData({ name: '', email: '', phone: '', subject: '', message: '' });
+    setIsSubmitting(true);
+    try {
+      await api.post('/contact', formData);
+      showNotification('Thank you for your message! We will get back to you soon.', 'success');
+      setFormData({ name: '', email: '', phone: '', subject: '', message: '' });
+    } catch (error: any) {
+      console.error('Error sending message:', error);
+      showNotification(error.response?.data?.message || 'Failed to send message', 'error');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
@@ -185,9 +196,10 @@ export default function ContactUsPage() {
                 </div>
                 <button
                   type="submit"
-                  className="w-full sm:w-auto px-8 py-4 bg-teal-600 text-white rounded-lg hover:bg-teal-700 transition-colors font-semibold flex items-center justify-center gap-2"
+                  disabled={isSubmitting}
+                  className={`w-full sm:w-auto px-8 py-4 bg-teal-600 text-white rounded-lg hover:bg-teal-700 transition-colors font-semibold flex items-center justify-center gap-2 ${isSubmitting ? 'opacity-70 cursor-not-allowed' : ''}`}
                 >
-                  <FiSend /> Send Message
+                  <FiSend /> {isSubmitting ? 'Sending...' : 'Send Message'}
                 </button>
               </form>
             </div>

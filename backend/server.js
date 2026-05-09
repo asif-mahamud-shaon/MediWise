@@ -19,6 +19,9 @@ import blogRoutes from './routes/blogRoutes.js';
 import jobApplicationRoutes from './routes/jobApplicationRoutes.js';
 import staffRoutes from './routes/staffRoutes.js';
 import paymentRoutes from './routes/paymentRoutes.js';
+import aiRoutes from './routes/aiRoutes.js';
+import contactRoutes from './routes/contactRoutes.js';
+import agoraRoutes from './routes/agoraRoutes.js';
 
 dotenv.config();
 
@@ -51,6 +54,9 @@ app.use('/api/blogs', blogRoutes);
 app.use('/api/job-applications', jobApplicationRoutes);
 app.use('/api/staff', staffRoutes);
 app.use('/api/payments', paymentRoutes);
+app.use('/api/ai', aiRoutes);
+app.use('/api/contact', contactRoutes);
+app.use('/api/agora', agoraRoutes);
 
 // Serve uploaded files
 app.use('/uploads', express.static('uploads'));

@@ -8,6 +8,7 @@ import Loading from '@/components/Loading';
 import DoctorSidebar from '@/components/DoctorSidebar';
 import api from '@/lib/api';
 import { format, parseISO } from 'date-fns';
+import { FiUsers } from 'react-icons/fi';
 
 export default function DoctorPatientsPage() {
   const { user, loading: authLoading, logout } = useAuth();

@@ -171,7 +171,7 @@ export const getChatUsers = async (req, res) => {
       phone: user.phone,
       unreadCount: unreadMap[user.id] || 0,
       lastMessage: lastMessageMap[user.id]?.content || 'No messages yet',
-      lastMessageTime: lastMessageMap[user.id]?.time || new Date(),
+      lastMessageTime: lastMessageMap[user.id]?.time || null,
     }));
 
     res.json({
@@ -353,6 +353,7 @@ export const getConversations = async (req, res) => {
           phone: partner.phone || null,
           lastMessage: latestMessage?.content || msg.content,
           lastMessageTime: latestMessage?.createdAt || msg.createdAt,
+          lastMessageSenderId: latestMessage?.senderId || msg.senderId,
           unreadCount,
           avatar: partner.role === 'doctor' ? null : null, // Can be extended
         });
@@ -373,6 +374,7 @@ export const getConversations = async (req, res) => {
           if (latestTime > existingTime) {
             existing.lastMessage = latestMessageForConv.content;
             existing.lastMessageTime = latestMessageForConv.createdAt;
+            existing.lastMessageSenderId = latestMessageForConv.senderId;
             // Update unread count
             const unreadCount = messages.filter(
               (m) => 
@@ -504,9 +506,11 @@ export const sendMessage = async (req, res) => {
     const senderId = req.user.id;
     const { role } = req.user;
 
-    if (!receiverId || !content) {
-      return res.status(400).json({ message: 'Receiver ID and content are required' });
+    if (!receiverId || (!content && !req.file)) {
+      return res.status(400).json({ message: 'Receiver ID and content or file are required' });
     }
+
+    const messageContent = content || (req.file ? '[File attached]' : '');
 
       // If patient is sending message to a doctor, check if they have any appointment
       // But allow patients to always message admins
@@ -542,11 +546,24 @@ export const sendMessage = async (req, res) => {
         }
       }
 
+    let attachmentUrl = null;
+    let attachmentType = null;
+    let attachmentName = null;
+    
+    if (req.file) {
+      attachmentUrl = `/uploads/chats/${req.file.filename}`;
+      attachmentType = req.file.mimetype;
+      attachmentName = req.file.originalname;
+    }
+
     const message = await Message.create({
       senderId,
       receiverId,
-      content,
+      content: messageContent,
       isRead: false,
+      attachmentUrl,
+      attachmentType,
+      attachmentName,
     });
 
     const messageWithDetails = await Message.findByPk(message.id, {

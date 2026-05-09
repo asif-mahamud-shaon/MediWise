@@ -8,7 +8,7 @@ import PatientSidebar from '@/components/PatientSidebar';
 import Loading from '@/components/Loading';
 import api from '@/lib/api';
 import { format, parseISO } from 'date-fns';
-import { FiCalendar, FiClock, FiUser, FiX, FiFileText, FiMapPin, FiDollarSign } from 'react-icons/fi';
+import { FiCalendar, FiClock, FiUser, FiX, FiFileText, FiMapPin, FiDollarSign, FiVideo } from 'react-icons/fi';
 import { formatDoctorName } from '@/utils/doctorName';
 
 export default function PatientAppointmentsPage() {
@@ -344,6 +344,20 @@ export default function PatientAppointmentsPage() {
               </div>
 
               {/* Action Buttons */}
+              {selectedAppointment.status === 'confirmed' && (
+                <div className="flex gap-3 pt-4 border-t border-gray-200 mb-2">
+                  <button
+                    onClick={() => {
+                      router.push(`/consultation/${selectedAppointment.id}`);
+                      setShowModal(false);
+                    }}
+                    className="flex-1 px-5 py-2.5 bg-teal-600 text-white rounded-lg hover:bg-teal-700 font-medium transition-all flex items-center justify-center gap-2"
+                  >
+                    <FiVideo className="text-lg" />
+                    Join Video Call
+                  </button>
+                </div>
+              )}
               {selectedAppointment.status !== 'cancelled' && selectedAppointment.status !== 'completed' && (
                 <div className="flex gap-3 pt-4 border-t border-gray-200">
                   <button
